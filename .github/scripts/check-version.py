@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Check that every release version declaration agrees.
 
-The pubspec version, `oursPrivacySdkVersion` in lib/src/version.dart, and the
-top `## X.Y.Z` heading in CHANGELOG.md must be identical. With an argument
+The pubspec version, `oursPrivacySdkVersion` in lib/src/version.dart, the
+top `## X.Y.Z` heading in CHANGELOG.md, and every `"version": "flutter@X.Y.Z"`
+in the README.md sample request must be identical. With an argument
 (`1.2.3` or `v1.2.3`), that release version must match too.
 """
 import re
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PUBSPEC = ROOT / "pubspec.yaml"
 VERSION_SOURCE = ROOT / "lib/src/version.dart"
 CHANGELOG = ROOT / "CHANGELOG.md"
+README = ROOT / "README.md"
 
 SEMVER = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
 
@@ -41,12 +43,18 @@ def main() -> int:
     )
     # The first level-two heading is the newest release.
     changelog_heading = find(r"^## (.+?)\s*$", CHANGELOG.read_text(), "CHANGELOG.md release heading")
+    readme_versions = re.findall(rf'"version":\s*"flutter@({SEMVER})"', README.read_text())
+    if not readme_versions:
+        raise SystemExit('README.md sample "version": "flutter@X.Y.Z" is missing or invalid')
 
     errors = []
     if sdk_version != pubspec_version:
         errors.append(f"lib/src/version.dart has {sdk_version}, pubspec.yaml has {pubspec_version}")
     if changelog_heading != pubspec_version:
         errors.append(f"CHANGELOG.md top heading is '{changelog_heading}', pubspec.yaml has {pubspec_version}")
+    for readme_version in readme_versions:
+        if readme_version != pubspec_version:
+            errors.append(f"README.md sample shows flutter@{readme_version}, pubspec.yaml has {pubspec_version}")
     if len(sys.argv) == 2:
         release_version = sys.argv[1].removeprefix("v")
         if release_version != pubspec_version:

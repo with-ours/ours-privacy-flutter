@@ -206,9 +206,9 @@ jobs:
 
       # Flutter from its release tag. subosito/flutter-action references an
       # unpinned actions/cache, which the org's SHA-pinning policy rejects.
-      - name: Install Flutter 3.50.0
+      - name: Install Flutter 3.50.1
         env:
-          FLUTTER_VERSION: '3.50.0'
+          FLUTTER_VERSION: '3.50.1'
         run: |
           git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
@@ -218,7 +218,7 @@ jobs:
       # Requests the short-lived pub.dev OIDC token and registers it with
       # `dart pub token add`, which Flutter's pub reads too. It runs last so
       # the token is fresh when the upload starts. `flutter` stays on PATH.
-      - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
 
       - name: Publish
         run: flutter pub publish --force

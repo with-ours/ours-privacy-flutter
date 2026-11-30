@@ -440,7 +440,7 @@ op.updateDefaultUserConsentProperties({'marketing': true});
 
 #### `op.setServerURL(serverURL)`
 
-Override the base URL after initialization. **Returns:** `void`
+Override the base URL after initialization. Trailing slashes are removed, and an empty URL is ignored with a warning. **Returns:** `void`
 
 #### `op.setLoggingEnabled(enabled)`
 
@@ -484,7 +484,7 @@ final visitorId = op.getVisitorId(); // e.g. "550e8400-e29b-41d4-a716-4466554400
 
 #### `op.setVisitorId(visitorId)`
 
-Update the visitor ID after initialization. Use this for web-to-app identity stitching when the visitor ID arrives outside a deep link (for example from a WebView or a platform channel). Sets `is_manually_set_id: true` on events tracked until the app restarts; the visitor ID itself persists.
+Update the visitor ID after initialization. Use this for web-to-app identity stitching when the visitor ID arrives outside a deep link (for example from a WebView or a platform channel). Sets `is_manually_set_id: true` on events tracked until the app restarts; the visitor ID itself persists. A visitor ID longer than 400 characters is ignored with a warning, as is one passed to `init(visitorId:)` or in `ours_visitor_id`.
 
 **Returns:** `Future<void>`
 
@@ -724,7 +724,7 @@ The SDK sends a JSON body to `POST /ingest` on the configured `serverURL`. This 
         "device_model": "iPhone16,1",
         "screen_width": 393,
         "screen_height": 852,
-        "version": "flutter@1.0.1",
+        "version": "flutter@1.1.0",
         "sid": "1791201600000"
       }
     }

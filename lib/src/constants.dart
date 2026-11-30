@@ -37,6 +37,10 @@ String mobileSessionKey(String token) =>
 
 const String defaultServerURL = 'https://cdn.oursprivacy.com';
 
+/// Longest visitor ID the SDK accepts; longer IDs are ignored with a
+/// warning.
+const int maxVisitorIdLength = 400;
+
 /// Maximum events per request; `setFlushBatchSize` clamps to 1..50.
 const int defaultBatchSize = 50;
 const int maxBatchSize = 50;

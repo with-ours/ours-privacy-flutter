@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:ours_privacy/ours_privacy.dart';
 import 'package:ours_privacy/src/testing.dart';
+import 'package:ours_privacy/src/version.dart';
 
 const _token = 'smoke-token';
 const _startMs = 1791201600000; // 2026-10-05T12:00:00.000Z
@@ -144,7 +145,7 @@ void main() {
       'device_type': 'mobile',
       'os_name': 'iOS',
       'os_version': '17.5',
-      'version': 'flutter@1.0.1',
+      'version': oursPrivacyLibraryVersion,
       'screen_width': 375,
       'screen_height': 812,
       'device_vendor': 'Apple',

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- A visitor ID longer than 400 characters is ignored with a warning instead of being sent.
+- Trailing slashes are removed from `serverURL`, and an empty `serverURL` is ignored, so requests no longer go to a `//` path.
+
 ## 1.0.1
 
 - A visitor ID set with `setVisitorId()`, the `visitorId` option, a deep link, or `reset()` stays marked as manually set after the app restarts.
