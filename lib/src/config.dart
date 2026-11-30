@@ -27,6 +27,13 @@ class _TokenConfig {
   OursPrivacyIngestRejectedCallback? onIngestRejected;
 }
 
+/// [serverURL] without trailing slashes, so `${serverURL}/ingest` never has
+/// a double slash.
+String normalizeServerURL(String serverURL) =>
+    serverURL.replaceFirst(_trailingSlashes, '');
+
+final RegExp _trailingSlashes = RegExp(r'/+$');
+
 class OursPrivacyConfig {
   OursPrivacyConfig._();
 
@@ -44,8 +51,15 @@ class OursPrivacyConfig {
 
   String getServerURL(String token) =>
       _config[token]?.serverURL ?? defaultServerURL;
-  void setServerURL(String token, String serverURL) =>
-      _for(token).serverURL = serverURL;
+
+  /// Stores [serverURL] without trailing slashes. Returns false, keeping the
+  /// current URL, when nothing is left.
+  bool setServerURL(String token, String serverURL) {
+    final normalized = normalizeServerURL(serverURL);
+    if (normalized.isEmpty) return false;
+    _for(token).serverURL = normalized;
+    return true;
+  }
 
   int getFlushBatchSize(String token) =>
       _config[token]?.batchSize ?? defaultBatchSize;

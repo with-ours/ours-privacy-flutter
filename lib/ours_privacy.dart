@@ -172,7 +172,8 @@ class OursPrivacy {
   /// Set the base URL used for Ours Privacy API requests.
   /// Defaults to https://cdn.oursprivacy.com.
   /// To route data to Ours Privacy's EU servers, set to
-  /// https://api-eu.oursprivacy.com.
+  /// https://api-eu.oursprivacy.com. Trailing slashes are removed; an empty
+  /// URL is ignored with a warning and the current URL stays in use.
   void setServerURL(String serverURL) {
     _requireInit().setServerURL(_token!, serverURL);
   }

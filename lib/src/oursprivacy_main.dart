@@ -293,11 +293,11 @@ class OursPrivacyMain {
         config.setIsManuallySetId(token, true);
       }
 
-      final serverURL =
-          options.serverURL != null && options.serverURL!.isNotEmpty
-              ? options.serverURL!
-              : defaultServerURL;
-      setServerURL(token, serverURL);
+      final serverURL = normalizeServerURL(options.serverURL ?? '');
+      config.setServerURL(
+        token,
+        serverURL.isNotEmpty ? serverURL : defaultServerURL,
+      );
       config.setOnIngestRejected(token, options.onIngestRejected);
 
       // Set opt-out flag BEFORE applying options so that initialURL processing
@@ -828,7 +828,12 @@ class OursPrivacyMain {
   }
 
   void setServerURL(String token, String serverURL) {
-    config.setServerURL(token, serverURL);
+    if (!config.setServerURL(token, serverURL)) {
+      OursPrivacyLogger.warn(
+        token,
+        'setServerURL ignored: the server URL is empty.',
+      );
+    }
   }
 
   void setFlushBatchSize(String token, int flushBatchSize) {
@@ -965,6 +970,14 @@ class OursPrivacyMain {
   }
 
   Future<void> _setVisitorId(String token, String visitorId) async {
+    if (visitorId.length > maxVisitorIdLength) {
+      OursPrivacyLogger.warn(
+        token,
+        'Visitor ID ignored: it is longer than $maxVisitorIdLength '
+        'characters.',
+      );
+      return;
+    }
     final previous = persistent.getVisitorId(token);
     final resumeForeground = previous != visitorId &&
         _initialized &&

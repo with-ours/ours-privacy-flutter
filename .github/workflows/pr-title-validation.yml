@@ -65,7 +65,7 @@ jobs:
               exit 1
             fi
 
-            echo "Checking version $VERSION across pubspec.yaml, lib/src/version.dart, and CHANGELOG.md..."
+            echo "Checking version $VERSION across pubspec.yaml, lib/src/version.dart, CHANGELOG.md, and the README sample..."
             if ! python3 .github/scripts/check-version.py "$VERSION"; then
               echo "❌ All version declarations must be updated to $VERSION before merging."
               exit 1
