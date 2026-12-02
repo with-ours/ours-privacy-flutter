@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Tightens the continuous integration workflow. No change to the SDK.
+
 ## 1.1.0
 
 - A visitor ID longer than 400 characters is ignored with a warning instead of being sent.
