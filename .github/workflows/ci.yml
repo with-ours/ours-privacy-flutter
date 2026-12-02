@@ -5,7 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:
+  # No workflow_dispatch: a dispatch run would check out inputs.ref below,
+  # which CodeQL reports as cache poisoning
+  # (actions/cache-poisoning/poisonable-step). Re-run a run instead.
   # publish.yml runs these same gates on the exact commit it releases.
   workflow_call:
     inputs:
