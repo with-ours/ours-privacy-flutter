@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- The package now ships the standard Apache 2.0 licence text, with attribution moved to a `NOTICE` file, so pub.dev recognizes the licence. No change to the SDK.
+
 ## 1.1.1
 
 - Tightens the continuous integration workflow. No change to the SDK.

@@ -102,7 +102,7 @@ typedef _PropertyGet = int Function(Pointer<Utf8>, Pointer<Utf8>);
 class _AndroidSystemProperties {
   _AndroidSystemProperties(this._get);
 
-  /// PROP_VALUE_MAX from <sys/system_properties.h>.
+  /// PROP_VALUE_MAX from `<sys/system_properties.h>`.
   static const int _valueMax = 92;
 
   final _PropertyGet _get;
