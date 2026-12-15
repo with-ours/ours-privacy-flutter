@@ -44,6 +44,19 @@ class OursPrivacyConfig {
   _TokenConfig _for(String token) =>
       _config.putIfAbsent(token, _TokenConfig.new);
 
+  /// Storage keys are `OURSPRIVACY_<token>_...`; returns the configured
+  /// token that owns [key], so storage errors log under that token's setting.
+  String? getTokenForStorageKey(String key) {
+    String? owner;
+    for (final token in _config.keys) {
+      if (key.startsWith('OURSPRIVACY_${token}_') &&
+          (owner == null || token.length > owner.length)) {
+        owner = token;
+      }
+    }
+    return owner;
+  }
+
   bool getLoggingEnabled(String token) =>
       _config[token]?.loggingEnabled ?? false;
   void setLoggingEnabled(String token, bool enabled) =>

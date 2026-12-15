@@ -6,6 +6,7 @@
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'config.dart';
 import 'errors.dart';
 import 'logger.dart';
 
@@ -98,7 +99,7 @@ class StorageAdapter {
     try {
       return await storage.getItem(key);
     } catch (_) {
-      OursPrivacyLogger.error(null, 'error getting item from storage');
+      _logStorageError(key, 'error getting item from storage');
       return null;
     }
   }
@@ -107,7 +108,7 @@ class StorageAdapter {
     try {
       await storage.setItem(key, value);
     } catch (_) {
-      OursPrivacyLogger.error(null, 'error setting item in storage');
+      _logStorageError(key, 'error setting item in storage');
     }
   }
 
@@ -115,7 +116,7 @@ class StorageAdapter {
     try {
       await storage.removeItem(key);
     } catch (_) {
-      OursPrivacyLogger.error(null, 'error removing item from storage');
+      _logStorageError(key, 'error removing item from storage');
     }
   }
 
@@ -181,4 +182,9 @@ class _FallbackStorage implements OursPrivacyStorage {
 
   @override
   Future<void> removeItem(String key) => _run((s) => s.removeItem(key));
+}
+
+void _logStorageError(String key, String message) {
+  final token = OursPrivacyConfig.instance.getTokenForStorageKey(key);
+  if (token != null) OursPrivacyLogger.error(token, message);
 }
