@@ -68,6 +68,11 @@ const int networkMaxRetries = 5;
 /// Maximum 307/308 redirects followed within one attempt (fetch's limit).
 const int networkMaxRedirects = 20;
 
+/// A request with no complete response (headers and body) by then fails and
+/// is retried like any other transient failure (PC-17; Android reads time
+/// out at 30 s, React Native aborts at 30 s).
+const Duration networkRequestTimeout = Duration(seconds: 30);
+
 /// Backoff before retry number `count + 1`.
 Duration networkBackoff(int count) {
   final ms = (1 << count) * 2000;
@@ -211,11 +216,13 @@ class OursPrivacyNetwork {
         http.Response response;
         for (var redirects = 0;; redirects++) {
           response = await _raceCancel(
-            httpClient.post(
-              target,
-              headers: const {'Content-Type': 'application/json'},
-              body: body,
-            ),
+            httpClient
+                .post(
+                  target,
+                  headers: const {'Content-Type': 'application/json'},
+                  body: body,
+                )
+                .timeout(networkRequestTimeout),
             request,
           );
           if (request.isCancelled) {
@@ -228,7 +235,17 @@ class OursPrivacyNetwork {
               location != null &&
               location.isNotEmpty &&
               redirects < networkMaxRedirects) {
-            target = target.resolve(location);
+            final next = target.resolve(location);
+            // Never re-send the body over a weaker transport than the one
+            // it started on; the attempt fails like any other non-2xx.
+            if (target.scheme == 'https' && next.scheme != 'https') {
+              OursPrivacyLogger.warn(
+                token,
+                'Refused a redirect from https to ${next.scheme}',
+              );
+              break;
+            }
+            target = next;
             continue;
           }
           break;

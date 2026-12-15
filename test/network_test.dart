@@ -93,6 +93,36 @@ void main() {
       expect(calls.last.headers['Content-Type'], 'application/json');
     });
 
+    test('does not follow a redirect from HTTPS to plain HTTP', () {
+      fakeAsync((async) {
+        final client = respond([
+          http.Response('', 307,
+              headers: {'location': 'http://cdn.oursprivacy.com/ingest'}),
+        ]);
+
+        Object? failure;
+        unawaited(OursPrivacyNetwork()
+            .sendRequest(
+              token: mockToken,
+              endpoint: mockEndpoint,
+              data: mockData,
+              serverURL: mockServerURL,
+              client: client,
+            )
+            .then((_) {}, onError: (Object e) => failure = e));
+        async.elapse(const Duration(hours: 1));
+
+        // The body is never re-sent unencrypted; the 307 fails the attempt
+        // like any other non-2xx status, so the batch stays queued.
+        expect(calls.map((request) => request.url.scheme).toSet(), {'https'});
+        expect(calls, hasLength(1 + networkMaxRetries));
+        expect(
+          failure,
+          isA<OursPrivacyHttpError>().having((e) => e.code, 'code', 307),
+        );
+      });
+    });
+
     test('returns the indexed HTTP 200 response for queue acknowledgement',
         () async {
       final indexed = {
@@ -201,6 +231,69 @@ void main() {
         expect(result, {'success': true});
 
         expect(calls, hasLength(2));
+      });
+    });
+
+    test('times out a hung request after 30 seconds and retries it (PC-17)',
+        () {
+      fakeAsync((async) {
+        calls = [];
+        final hung = Completer<http.Response>();
+        final client = MockClient((request) {
+          calls.add(request);
+          return calls.length == 1
+              ? hung.future
+              : Future.value(http.Response(jsonEncode({'success': true}), 200));
+        });
+
+        Object? result;
+        Object? failure;
+        unawaited(OursPrivacyNetwork()
+            .sendRequest(
+          token: mockToken,
+          endpoint: mockEndpoint,
+          data: mockData,
+          serverURL: mockServerURL,
+          client: client,
+        )
+            .then((value) => result = value, onError: (Object e) {
+          failure = e;
+        }));
+        async.elapse(const Duration(milliseconds: 29999));
+        expect(calls, hasLength(1));
+        async.elapse(const Duration(milliseconds: 1));
+        async.elapse(const Duration(seconds: 2));
+        expect(failure, isNull);
+        expect(calls, hasLength(2));
+        expect(result, {'success': true});
+      });
+    });
+
+    test('cancels a hung request on opt-out instead of retrying it', () {
+      fakeAsync((async) {
+        calls = [];
+        final client = MockClient((request) {
+          calls.add(request);
+          return Completer<http.Response>().future;
+        });
+        final network = OursPrivacyNetwork();
+        Object? failure;
+        unawaited(network
+            .sendRequest(
+          token: 'cancel-token',
+          endpoint: mockEndpoint,
+          data: mockData,
+          serverURL: mockServerURL,
+          client: client,
+        )
+            .then((_) {}, onError: (Object e) {
+          failure = e;
+        }));
+        async.flushMicrotasks();
+        network.cancelRequests('cancel-token');
+        async.elapse(const Duration(seconds: 60));
+        expect(failure, isA<OursPrivacyRequestCancelledError>());
+        expect(calls, hasLength(1));
       });
     });
 

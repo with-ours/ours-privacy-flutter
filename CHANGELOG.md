@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.3
+
+- A request that gets no complete response within 30 seconds is now stopped and retried, so a hung connection no longer blocks later events.
+- Events are never re-sent over plain HTTP when a server redirects an HTTPS request to an HTTP address.
+- Storage failures are now logged when logging is enabled.
+
 ## 1.1.2
 
 - The package now ships the standard Apache 2.0 licence text, with attribution moved to a `NOTICE` file, so pub.dev recognizes the licence. No change to the SDK.
