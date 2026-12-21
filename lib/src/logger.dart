@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'config.dart';
+import 'network.dart' show OursPrivacyHttpError;
 
 enum OursPrivacyLogLevel { debug, info, warning, error }
 
@@ -30,3 +31,17 @@ class OursPrivacyLogger {
     debugPrint('[OursPrivacy] ${level.name}: $message');
   }
 }
+
+/// What failed, safe to log: an error's text can quote event data, URLs or
+/// storage keys, which contain the token.
+String describeError(Object error) {
+  if (error is OursPrivacyHttpError && error.code != null) {
+    return 'HTTP ${error.code}';
+  }
+  return '${error.runtimeType}';
+}
+
+void logFailure(String? token, Object error) => OursPrivacyLogger.error(
+      token,
+      'SDK call failed: ${describeError(error)}',
+    );

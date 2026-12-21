@@ -112,7 +112,6 @@ class OursPrivacyPersistent {
     }
     _durableVisitorId[token] = _visitorId[token]!;
     _durableIsManuallySetId[token] = getIsManuallySetId(token);
-    OursPrivacyLogger.log(token, 'visitorId: ${_visitorId[token]}');
   }
 
   Future<void> loadIdentity(String token) => loadVisitorId(token);
@@ -184,6 +183,49 @@ class OursPrivacyPersistent {
       OursPrivacyLogger.error(
           token, 'error saving visitor ID; it applies until the app restarts');
     }
+  }
+
+  /// Replaces the visitor ID for an opt-out. Unlike [setExplicitVisitorId], a
+  /// storage failure is thrown: the old ID would come back after a restart.
+  /// The marker is written last, so its absence means the old ID may still be
+  /// stored.
+  Future<void> rotateVisitorIdForOptOut(String token) async {
+    final visitorId = uuidv4();
+    final authority = _authorityFor(token, visitorId);
+    _identityLoaded.add(token);
+    _visitorId[token] = visitorId;
+    _authoritativeVisitorIds[token] = authority;
+    await _writeAuthoritativeVisitor(token, visitorId, authority);
+    await storageAdapter.setItem(optOutRotatedKey(token), 'true');
+  }
+
+  /// Finishes the rotation of a stored opt-out that could not save its new
+  /// visitor ID. Opt-outs stored by versions that kept the ID count too. A
+  /// default opt-out has nothing to rotate.
+  Future<void> resumeOptOutRotation(String token) async {
+    if (!getOptedOut(token) ||
+        (hasStoredOptOutDefault(token) && !hasStoredOptOutDecision(token))) {
+      return;
+    }
+    final rotated = await storageAdapter.getItemStrict(optOutRotatedKey(token));
+    if (rotated == 'true') return;
+    try {
+      await rotateVisitorIdForOptOut(token);
+    } catch (_) {
+      OursPrivacyLogger.error(
+          token, 'error saving the new visitor ID; opting in will retry');
+    }
+  }
+
+  /// Must succeed before tracking reopens: saves a visitor ID that storage
+  /// refused earlier, then clears the marker for the next opt-out.
+  Future<void> prepareVisitorIdForOptIn(String token) async {
+    final visitorId = getVisitorId(token);
+    if (visitorId != null && _durableVisitorId[token] != visitorId) {
+      await _writeAuthoritativeVisitor(
+          token, visitorId, _authorityFor(token, visitorId));
+    }
+    await storageAdapter.setItemStrict(optOutRotatedKey(token), 'false');
   }
 
   /// Updates the in-memory visitor ID; call [persistVisitorId] to save it.
@@ -349,6 +391,10 @@ class OursPrivacyPersistent {
   ) =>
       storageAdapter.setItemStrict(
           queueMetadataKey(token, type), jsonEncode(metadata));
+
+  /// Best-effort delete of the stored queue (storage errors are logged).
+  Future<void> removeQueue(String token, String type) =>
+      storageAdapter.removeItem(queueKey(token, type));
 
   /// Replaces the visitor ID (unless [preserveVisitorId]) with a new,
   /// authoritative one. A failed write throws and keeps the current

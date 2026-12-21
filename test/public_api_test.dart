@@ -716,9 +716,8 @@ void main() {
 
         expect(uncaught, isEmpty);
         expect(
-          h.logs.where((line) =>
-              line.startsWith('error:') && line.contains('disk full')),
-          isNotEmpty,
+          h.logs,
+          contains('error: SDK call failed: OursPrivacyException'),
         );
         expect(h.queue(op), isEmpty);
       });

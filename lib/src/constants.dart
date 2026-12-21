@@ -29,6 +29,11 @@ String optOutDecisionKey(String token) =>
 String optOutDefaultKey(String token) =>
     'OURSPRIVACY_${token}_OPT_OUT_DEFAULT_V1';
 
+/// `'true'` once the visitor ID an opt-out promises to replace has been
+/// replaced. Same key as React Native.
+String optOutRotatedKey(String token) =>
+    'OURSPRIVACY_${token}_OPT_OUT_ROTATED_V1';
+
 String mobileInstallKey(String token) =>
     'OURSPRIVACY_${token}_MOBILE_INSTALL_V1';
 

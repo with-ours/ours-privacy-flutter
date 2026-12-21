@@ -204,8 +204,8 @@ class OursPrivacy {
   Future<void> optInTracking() => _requireInit().optInTracking(_token!);
 
   /// Stop all tracking immediately. Queued events that have not been flushed
-  /// are discarded. Await [flush] before opting out to send queued events
-  /// first.
+  /// are discarded and a new visitor ID replaces the current one. Await
+  /// [flush] before opting out to send queued events first.
   Future<void> optOutTracking() => _requireInit().optOutTracking(_token!);
 
   /// Link this anonymous visitor to a known user identity. Call this after
@@ -333,7 +333,7 @@ class OursPrivacy {
     final token = _token;
     return completion.then<void>(
       (_) {},
-      onError: (Object error) => OursPrivacyLogger.error(token, '$error'),
+      onError: (Object error) => logFailure(token, error),
     );
   }
 

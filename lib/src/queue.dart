@@ -245,12 +245,17 @@ class OursPrivacyQueueManager {
       });
 
   /// Removes every row, keeping first-open acceptance and response mode.
+  /// Empties memory before storage, so a failed write can't bring the cleared
+  /// events back, and falls back to deleting them, which needs no free space.
   Future<void> clearQueue(String token, String type) =>
       _serialize(token, type, () async {
-        await _save(
-          token,
-          type,
-          (_get(token, type) ?? _normalize()).copyWith(items: []),
-        );
+        final queue = (_get(token, type) ?? _normalize()).copyWith(items: []);
+        _set(token, type, queue);
+        try {
+          await _save(token, type, queue);
+        } catch (_) {
+          await persistent.removeQueue(token, type);
+          rethrow;
+        }
       });
 }
