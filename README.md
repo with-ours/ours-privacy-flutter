@@ -114,7 +114,7 @@ On iOS and Android, every event (canonical, manual, and identify) carries `defau
 
 Up to 196 ordinary event-property keys, including registered defaults, leave key capacity for all four metadata fields. Metadata also requires the JSON-encoded `eventProperties` to stay under 1 MB. If adding metadata would exceed either limit, the SDK omits these fields together and preserves all ordinary properties and session/device defaults. Larger bags may therefore be excluded from Mobile Analytics.
 
-`trackAutomaticEvents` defaults to `false`. Set it to `true` to emit the automatic lifecycle events below. Manual `track()` and `trackScreen()` work with it off and still carry session metadata. The `$mobile_*` prefix is reserved for SDK-generated facts; `track()` ignores those names and logs a warning when logging is enabled. Full tracking opt-out suppresses both automatic and manual events, discards the current mobile session and unsent queued events, and clears registered default event, user custom, user consent, and attribution properties. It retains the current visitor ID; opt-in starts fresh mobile session state under that ID unless your app changes it. An opted-out launch does not consume the first-open marker.
+`trackAutomaticEvents` defaults to `false`. Set it to `true` to emit the automatic lifecycle events below. Manual `track()` and `trackScreen()` work with it off and still carry session metadata. The `$mobile_*` prefix is reserved for SDK-generated facts; `track()` ignores those names and logs a warning when logging is enabled. Full tracking opt-out suppresses both automatic and manual events, discards the current mobile session and unsent queued events, and clears registered default event, user custom, user consent, and attribution properties. A new visitor ID replaces the current one; opt-in starts fresh mobile session state under the new ID unless your app changes it. An opted-out launch does not consume the first-open marker.
 
 Successful HTTP responses with an empty body (including 204) or a JSON object without indexed fields acknowledge the full batch. Indexed `accepted` counts and `rejected` index/code entries must cover the submitted batch with unique valid indexes. Nonempty malformed bodies, nonobject JSON, and invalid indexed acknowledgments retain the batch until the fifth malformed flush response for that queue head, then discard it with `invalid_acknowledgment`. Restarting the SDK resets the attempt count.
 
@@ -444,7 +444,7 @@ Override the base URL after initialization. Trailing slashes are removed, and an
 
 #### `op.setLoggingEnabled(enabled)`
 
-Enable or disable debug logging. Logging is disabled by default. **Returns:** `void`
+Enable or disable debug logging. Logging is disabled by default. SDK logs never contain event names, properties, visitor IDs, your token, or URLs. **Returns:** `void`
 
 ```dart
 op.setLoggingEnabled(true);
@@ -560,9 +560,11 @@ await op.optInTracking();
 
 #### `op.optOutTracking()`
 
-Stop all tracking immediately. Unsent queued events and the current mobile session are discarded, in-flight uploads are cancelled, and registered default event, user custom, user consent, and attribution properties are cleared. The current visitor ID is retained, so events after opt-in use that ID with a fresh mobile session. Await `flush()` first to attempt delivery; a failed request remains queued and is discarded by opt-out.
+Stop all tracking immediately. Unsent queued events and the current mobile session are discarded, in-flight uploads are cancelled, and registered default event, user custom, user consent, and attribution properties are cleared. A new visitor ID replaces the current one, so events after opt-in can't be joined to the visitor who opted out; they use the new ID with a fresh mobile session. Await `flush()` first to attempt delivery; a failed request remains queued and is discarded by opt-out.
 
-For an account switch, call `reset()` to generate a new visitor ID or `setVisitorId()` to adopt the intended ID, according to your app's policy, before tracking resumes. Keep PHI out of visitor IDs and manually supplied properties.
+If storage fails, tracking still stops and the running app still discards queued events, but the returned future completes with an `OursPrivacyException`. Call `optOutTracking()` again so the choice survives a restart. Until the old visitor ID and events are gone from storage, `optInTracking()` finishes that cleanup first.
+
+For an account switch, call `setVisitorId()` to adopt the intended ID, according to your app's policy, before tracking resumes. Keep PHI out of visitor IDs and manually supplied properties.
 
 **Returns:** `Future<void>`
 
@@ -575,7 +577,7 @@ await op.optOutTracking();
 
 #### `op.optInTracking()`
 
-Resume tracking after `optOutTracking()`. This also sends an `$opt_in` event.
+Resume tracking after `optOutTracking()`. This also sends an `$opt_in` event. If storage fails, the returned future completes with an `OursPrivacyException`. Check `hasOptedOutTracking()` before you retry: tracking stays off when the opt-out cleanup or the decision could not be saved.
 
 **Returns:** `Future<void>`
 
@@ -724,7 +726,7 @@ The SDK sends a JSON body to `POST /ingest` on the configured `serverURL`. This 
         "device_model": "iPhone16,1",
         "screen_width": 393,
         "screen_height": 852,
-        "version": "flutter@1.1.3",
+        "version": "flutter@1.1.4",
         "sid": "1791201600000"
       }
     }

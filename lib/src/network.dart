@@ -210,7 +210,7 @@ class OursPrivacyNetwork {
 
     Future<Object?> attempt(int count) async {
       if (request.isCancelled) throw const OursPrivacyRequestCancelledError();
-      OursPrivacyLogger.log(token, 'Sending request to: $url');
+      OursPrivacyLogger.log(token, 'Sending request, endpoint: $endpoint');
       try {
         var target = Uri.parse(url);
         http.Response response;
@@ -285,8 +285,7 @@ class OursPrivacyNetwork {
         }
         OursPrivacyLogger.warn(
           token,
-          'API request to $url has failed with reason: '
-          '${error is OursPrivacyHttpError ? error.message : error}',
+          'API request failed: ${describeError(error)}',
         );
         final backoff = networkBackoff(count);
         if (count < networkMaxRetries) {

@@ -158,9 +158,6 @@ class OursPrivacyCore {
   @visibleForTesting
   bool get isProcessingQueue => _isProcessingQueue;
 
-  bool _shouldLog(String token) =>
-      oursPrivacyLogSink != null || _config.getLoggingEnabled(token);
-
   /// Loads the stored event queue.
   Future<void> initialize(String token) =>
       queueManager.initialize(token, eventsQueueType);
@@ -193,7 +190,8 @@ class OursPrivacyCore {
         try {
           await _processQueue(token, eventsQueueType);
         } catch (error) {
-          OursPrivacyLogger.error(token, 'Error processing queue: $error');
+          OursPrivacyLogger.error(
+              token, 'Error processing queue: ${describeError(error)}');
         }
         _isProcessingQueue = false;
         startProcessingQueue(token);
@@ -232,11 +230,9 @@ class OursPrivacyCore {
       );
       return false;
     }
-    final String encoded;
     try {
-      encoded = jsonEncode(data);
-    } catch (error) {
-      OursPrivacyLogger.error(token, 'Error in OursPrivacy payload: $error');
+      jsonEncode(data);
+    } catch (_) {
       OursPrivacyLogger.error(
         token,
         'The OursPrivacy payload is not valid or not serializable.',
@@ -244,9 +240,7 @@ class OursPrivacyCore {
       return false;
     }
     await queueManager.enqueue(token, type, data);
-    if (_shouldLog(token)) {
-      OursPrivacyLogger.log(token, "Event added to queue. Payload: '$encoded'");
-    }
+    OursPrivacyLogger.log(token, 'Event added to queue');
     return true;
   }
 
@@ -280,13 +274,10 @@ class OursPrivacyCore {
       while (!_stale(token, generation)) {
         final queue = queueManager.getQueue(token, type);
         if (queue.isEmpty) return;
-        OursPrivacyLogger.log(token, '[Flushing queue] endpoint: $type');
-        if (_shouldLog(token)) {
-          OursPrivacyLogger.log(
-            token,
-            '[Flushing queue] queue: ${jsonEncode(queue)}',
-          );
-        }
+        OursPrivacyLogger.log(
+          token,
+          '[Flushing queue] endpoint: $type, events: ${queue.length}',
+        );
         final batchSize = _config.getFlushBatchSize(token);
         final fallbackIdentityMode = _config.getIsManuallySetId(token);
         bool identityMode(QueueItem item) {
@@ -397,14 +388,14 @@ class OursPrivacyCore {
             } catch (saveError) {
               OursPrivacyLogger.error(
                 token,
-                'Failed to save rejected batch removal: $saveError',
+                'Failed to save rejected batch removal: ${describeError(saveError)}',
               );
               return;
             }
           }
           OursPrivacyLogger.error(
             token,
-            'Error sending event batch from queue, error: $error',
+            'Error sending event batch from queue: ${describeError(error)}',
           );
           return;
         }

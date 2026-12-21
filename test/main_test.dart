@@ -207,7 +207,7 @@ void main() {
   });
 
   test(
-      'optOutTracking should clear queued events without rotating visitor '
+      'optOutTracking should clear queued events and rotate the visitor '
       'identity', () async {
     await ready();
     await oursprivacyMain.track(token, 'queued');
@@ -221,8 +221,9 @@ void main() {
           storage.values[queueKey(token, eventsQueueType)]!),
       isEmpty,
     );
-    expect(oursprivacyMain.getVisitorId(token), visitorId);
-    expect(storage.values[visitorIdKey(token)], visitorId);
+    final rotated = oursprivacyMain.getVisitorId(token);
+    expect(rotated, isNot(visitorId));
+    expect(storage.values[visitorIdKey(token)], rotated);
   });
 
   test('optOutTracking should clear attribution and all default properties',

@@ -6,7 +6,6 @@
 // user-property wire map, identity rotation, consent (opt-in / opt-out) and
 // event composition.
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
@@ -278,9 +277,6 @@ class OursPrivacyMain {
 
   int _wallNow() => (_environment.wallNow ?? defaultWallNow)();
 
-  bool _shouldLog(String token) =>
-      oursPrivacyLogSink != null || config.getLoggingEnabled(token);
-
   /// Initialize the SDK from a single options bag. All caller-facing keys
   /// are camelCase; this is the entry point that converts/applies them.
   Future<void> initialize(String token, OursPrivacyInitOptions options) {
@@ -289,6 +285,7 @@ class OursPrivacyMain {
 
       await _coreReady;
       await persistent.initializationComplete(token);
+      await persistent.resumeOptOutRotation(token);
       if (persistent.getIsManuallySetId(token)) {
         config.setIsManuallySetId(token, true);
       }
@@ -478,7 +475,7 @@ class OursPrivacyMain {
         await _enqueuePendingFacts(token);
       }).then<void>((_) {}, onError: (Object error) {
         failed = true;
-        OursPrivacyLogger.error(token, '$error');
+        logFailure(token, error);
       }).whenComplete(() {
         if (!identical(_checkpointTimer, timer)) return;
         _checkpointTimer = null;
@@ -566,8 +563,7 @@ class OursPrivacyMain {
             if (_flushOnBackgroundEnabled) {
               unawaited(flush(token).then<void>(
                 (_) {},
-                onError: (Object error) =>
-                    OursPrivacyLogger.error(token, '$error'),
+                onError: (Object error) => logFailure(token, error),
               ));
             }
           case LifecycleTransition.foreground:
@@ -591,7 +587,7 @@ class OursPrivacyMain {
         }
       }).then<void>(
         (_) {},
-        onError: (Object error) => OursPrivacyLogger.error(token, '$error'),
+        onError: (Object error) => logFailure(token, error),
       ));
     });
   }
@@ -701,13 +697,8 @@ class OursPrivacyMain {
       return;
     }
 
-    if (_shouldLog(token)) {
-      OursPrivacyLogger.log(
-        token,
-        "Track '$eventName' with properties "
-        '${properties == null ? 'undefined' : jsonEncode(properties)}',
-      );
-    }
+    // Never the name: apps put URLs and identifiers in event names too.
+    OursPrivacyLogger.log(token, 'Tracking an event');
 
     final snapshot = _isMobilePlatform()
         ? await _mobileSession.snapshot(atMs ?? _wallNow())
@@ -869,22 +860,38 @@ class OursPrivacyMain {
     final persistOptOut = _setOptedOutTrackingFlag(token, true);
     unawaited(persistOptOut.then<void>((_) {}, onError: (Object _) {}));
     return _serialize(() async {
-      await persistOptOut;
-      await _setOptedOutTrackingFlag(token, true);
       _stopCheckpoint();
-      await _mobileSession.disableTracking(
-        firstOpenAccepted: core.queueManager.hasAcceptedFirstOpen(
-          token,
-          eventsQueueType,
-        ),
-      );
-      await core.queueManager.clearQueue(token, eventsQueueType);
-      OursPrivacyLogger.log(token, 'User has opted out of tracking');
-      await persistent.reset(token, preserveVisitorId: true);
       _defaultEventProperties[token] = {};
       _defaultUserCustomProperties[token] = {};
       _defaultUserConsentProperties[token] = {};
       _attributionDefaultProperties[token] = {};
+      final firstOpenAccepted =
+          core.queueManager.hasAcceptedFirstOpen(token, eventsQueueType);
+      // A storage failure in one step must not skip the next: events queued
+      // before the opt-out are never sent. The first failure is still reported.
+      final steps = <Future<void> Function()>[
+        () => persistOptOut,
+        () => _setOptedOutTrackingFlag(token, true),
+        () => _mobileSession.disableTracking(
+              firstOpenAccepted: firstOpenAccepted,
+            ),
+        () => core.queueManager.clearQueue(token, eventsQueueType),
+        () {
+          config.setIsManuallySetId(token, true);
+          return persistent.rotateVisitorIdForOptOut(token);
+        },
+        () => persistent.reset(token, preserveVisitorId: true),
+      ];
+      (Object, StackTrace)? failure;
+      for (final step in steps) {
+        try {
+          await step();
+        } catch (error, stackTrace) {
+          failure ??= (error, stackTrace);
+        }
+      }
+      if (failure != null) Error.throwWithStackTrace(failure.$1, failure.$2);
+      OursPrivacyLogger.log(token, 'User has opted out of tracking');
     });
   }
 
@@ -892,6 +899,10 @@ class OursPrivacyMain {
     final revision = ++_consentRevision;
     return _serialize(() async {
       if (revision != _consentRevision) return;
+      if (persistent.getOptedOut(token)) {
+        await _finishOptOut(token);
+        if (revision != _consentRevision) return;
+      }
       await _setOptedOutTrackingFlag(token, false);
       _mobileSession = _createMobileSession(token);
       _mobileSession.appVersion = _appVersion;
@@ -908,6 +919,19 @@ class OursPrivacyMain {
       OursPrivacyLogger.log(token, 'User has opted in to tracking');
       await _track(token, r'$opt_in', null, null);
     });
+  }
+
+  // Repeats whatever a failed opt-out left undone. Tracking stays closed while
+  // this throws, so an opt-in never resumes the old visitor or their events.
+  Future<void> _finishOptOut(String token) async {
+    if (!_mobileSession.disabled) {
+      await _mobileSession.disableTracking(
+        firstOpenAccepted:
+            core.queueManager.hasAcceptedFirstOpen(token, eventsQueueType),
+      );
+    }
+    await core.queueManager.clearQueue(token, eventsQueueType);
+    await persistent.prepareVisitorIdForOptIn(token);
   }
 
   Future<void> _setOptedOutTrackingFlag(

@@ -271,6 +271,8 @@ void main() {
     await h.op.track('before_opt_out');
     await h.op.optOutTracking();
     expect(h.op.hasOptedOutTracking(), isTrue);
+    final rotated = h.op.getVisitorId();
+    expect(rotated, isNot(visitorId));
     await h.op.track('ignored');
     await h.op.flush();
     expect(h.requests, isEmpty);
@@ -281,7 +283,7 @@ void main() {
       httpClient: _indexedSuccess(h.requests),
     );
     expect(h.op.hasOptedOutTracking(), isTrue);
-    expect(h.op.getVisitorId(), visitorId);
+    expect(h.op.getVisitorId(), rotated);
     await h.op.optInTracking();
     await h.op.flush();
     expect(h.sentEvents.map((event) => event['event']), [r'$opt_in']);
